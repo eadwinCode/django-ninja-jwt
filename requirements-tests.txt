@@ -1,4 +1,4 @@
-click==8.5.0
+click==8.5.1
 cryptography
 django-stubs
 freezegun
