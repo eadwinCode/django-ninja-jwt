@@ -50,7 +50,7 @@ class TokenBackend:
         self.issuer = issuer
 
         if JWK_CLIENT_AVAILABLE:
-            self.jwks_client = PyJWKClient(jwk_url) if jwk_url else None
+            self.jwks_client = PyJWKClient(str(jwk_url)) if jwk_url else None
         else:
             self.jwks_client = None
         self.leeway = leeway

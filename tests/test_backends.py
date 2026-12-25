@@ -8,6 +8,7 @@ import jwt
 import pytest
 from jwt import PyJWS, algorithms
 from jwt import __version__ as jwt_version
+from pydantic import AnyUrl
 
 from ninja_jwt.backends import JWK_CLIENT_AVAILABLE, TokenBackend
 from ninja_jwt.exceptions import TokenBackendError
@@ -383,3 +384,28 @@ class TestTokenBackend:
         token = backend.encode(self.payload)
         decoded = backend.decode(token)
         assert decoded["uuid"] == str(unique)
+
+    @pytest.mark.skipif(
+        not JWK_CLIENT_AVAILABLE,
+        reason="PyJWT 1.7.1 doesn't have JWK client",
+    )
+    def test_decode_with_jwk_url_from_settings(self):
+        # the JWK_URL setting is validated into a pydantic AnyUrl, not a str
+        jwk = algorithms.RSAAlgorithm.to_jwk(
+            algorithms.RSAAlgorithm(algorithms.RSAAlgorithm.SHA256).prepare_key(
+                PUBLIC_KEY
+            ),
+            as_dict=True,
+        )
+        jwk.update(kid="key-1", use="sig")
+        self.payload["exp"] = aware_utcnow() + timedelta(days=1)
+        token = jwt.encode(
+            self.payload, PRIVATE_KEY, algorithm="RS256", headers={"kid": "key-1"}
+        )
+
+        backend = TokenBackend("RS256", PRIVATE_KEY, jwk_url=AnyUrl(JWK_URL))
+
+        with patch.object(
+            backend.jwks_client, "fetch_data", return_value={"keys": [jwk]}
+        ):
+            assert backend.decode(token)["foo"] == "bar"
